@@ -1,0 +1,28 @@
+# B-Free-inspired experiment, not an exact CVPR 2025 B-Free reproduction.
+# GenImage lacks B-Free's paired SD 2.1 self-conditioned/inpainted images.
+experiment_name: genimage_bfree_inspired_dinov2_vits14_reg
+seed: 42
+
+data:
+  train_dir: data/processed/genimage_sd14_matched/train
+  val_dir: data/processed/genimage_sd14_matched/val
+  image_size: 504
+  batch_size: 1
+  num_workers: 2
+  preprocessing: bfree_inspired
+
+model:
+  architecture: dinov2_vits14_reg
+  pretrained: true
+  dropout: 0.1
+
+training:
+  epochs: 8
+  learning_rate: 0.00002
+  weight_decay: 0.0001
+  device: auto
+  augment: true
+  mixed_precision: true
+  gradient_accumulation_steps: 8
+
+output_dir: models/genimage_bfree_vit

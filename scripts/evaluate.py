@@ -16,12 +16,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--checkpoint", required=True)
     parser.add_argument("--data-dir", required=True)
-    parser.add_argument("--batch-size", type=int, default=32)
+    parser.add_argument("--batch-size", type=int, default=0, help="0 uses the checkpoint's training batch size")
     parser.add_argument("--output", default="outputs/evaluation.json")
     args = parser.parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)
-    loader, classes = build_loader(args.data_dir, args.batch_size, checkpoint["image_size"], 2)
+    data_dir = Path(args.data_dir)
+    missing = [str(data_dir / label) for label in ("fake", "real") if not (data_dir / label).is_dir()]
+    if missing:
+        raise SystemExit("Evaluation data must contain fake and real folders. Missing:\n- " + "\n- ".join(missing))
+    trained_batch_size = checkpoint.get("training_config", {}).get("data", {}).get("batch_size", 32)
+    batch_size = args.batch_size or trained_batch_size
+    loader, classes = build_loader(data_dir, batch_size, checkpoint["image_size"], 2, preprocessing=checkpoint.get("preprocessing", "standard"))
     if classes != checkpoint["classes"]:
         raise ValueError(f"Expected classes {checkpoint['classes']}; found {classes}")
     model = create_model(checkpoint["architecture"], pretrained=False, dropout=checkpoint["dropout"]).to(device)

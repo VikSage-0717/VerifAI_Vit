@@ -37,3 +37,28 @@ data/raw/cifake/
 ```
 
 Use this source directly with `configs/cifake_baseline.yaml`. It is intentionally kept separate from the `data/train` layout used by future GenImage experiments.
+
+## B-Free-inspired GenImage layout
+
+The official B-Free method uses Stable Diffusion 2.1 self-conditioned and
+inpainted copies of real COCO images. GenImage does not contain those pairs, so
+this project uses a clearly labelled **B-Free-inspired** experiment instead:
+
+1. Download a single generator directory from GenImage, initially `Stable Diffusion V1.4`.
+2. Keep its original layout under `data/raw/genimage/Stable Diffusion V1.4/`:
+
+```text
+Stable Diffusion V1.4/
+  train/ai/       # generated images
+  train/nature/   # real images
+  val/ai/
+  val/nature/
+```
+
+3. Run `scripts/prepare_genimage.py`. It writes `fake` and `real` folders,
+re-encodes both classes at the same JPEG quality, reserves part of the original
+training data for validation, and keeps the official validation split as
+`test_seen`.
+
+This removes a simple file-format shortcut but does not make GenImage fully
+bias-free. Keep unseen generators completely separate for evaluation.

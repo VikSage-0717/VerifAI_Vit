@@ -1,0 +1,27 @@
+# B-Free-inspired, not an exact reproduction of Guillaro et al. (CVPR 2025).
+# It uses compression-matched GenImage files and robust augmentation, but GenImage
+# does not contain B-Free's paired self-conditioned SD 2.1 reconstructions.
+experiment_name: genimage_bfree_inspired_efficientnet_b0
+seed: 42
+
+data:
+  train_dir: data/processed/genimage_sd14_matched/train
+  val_dir: data/processed/genimage_sd14_matched/val
+  image_size: 504
+  batch_size: 2       # Conservative starting point for an RTX 4050 Laptop GPU (6 GB)
+  num_workers: 2
+  preprocessing: bfree_inspired
+
+model:
+  architecture: efficientnet_b0
+  pretrained: true
+  dropout: 0.3
+
+training:
+  epochs: 8
+  learning_rate: 0.0001
+  weight_decay: 0.0001
+  device: auto
+  augment: true
+
+output_dir: models/genimage_bfree_inspired

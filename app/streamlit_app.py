@@ -7,9 +7,9 @@ from pathlib import Path
 import streamlit as st
 import torch
 from PIL import Image
-from torchvision import transforms
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from ai_image_detector.data import build_transform
 from ai_image_detector.model import create_model
 
 st.set_page_config(page_title="Verity | AI image detector", page_icon="✦", layout="wide", initial_sidebar_state="expanded")
@@ -22,8 +22,14 @@ st.markdown("""<style>
 .stButton>button{border-radius:10px;font-weight:650;min-height:2.7rem}[data-testid="stMetric"]{background:white;border:1px solid #e7e9f1;border-radius:14px;padding:.8rem}
 </style>""", unsafe_allow_html=True)
 
-CHECKPOINT_PATH = Path("models/cifake_baseline/best_model.pt")
+DEFAULT_CHECKPOINT_PATH = Path("models/cifake_baseline/best_model.pt")
 SUPPORTED_TYPES = ["jpg", "jpeg", "png", "webp"]
+
+
+def available_checkpoints():
+    """Offer every local trained model without changing the CIFAKE default."""
+    found = sorted(Path("models").glob("**/best_model.pt"))
+    return found or [DEFAULT_CHECKPOINT_PATH]
 
 @st.cache_resource(show_spinner=False)
 def load_detector(path: str):
@@ -34,12 +40,12 @@ def load_detector(path: str):
     model.eval()
     return model, checkpoint
 
-def classify(image: Image.Image):
-    model, checkpoint = load_detector(str(CHECKPOINT_PATH))
-    preprocess = transforms.Compose([
-        transforms.Resize((checkpoint["image_size"], checkpoint["image_size"])), transforms.ToTensor(),
-        transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
-    ])
+def classify(image: Image.Image, checkpoint_path: Path):
+    model, checkpoint = load_detector(str(checkpoint_path))
+    preprocess = build_transform(
+        checkpoint["image_size"],
+        preprocessing=checkpoint.get("preprocessing", "standard"),
+    )
     with torch.no_grad():
         probabilities = torch.softmax(model(preprocess(image).unsqueeze(0)), dim=1)[0]
     return probabilities[0].item(), checkpoint  # CIFAKE: class 0 is FAKE.
@@ -54,6 +60,15 @@ with st.sidebar:
     st.markdown("**How it works**")
     st.caption("1. Upload an image\n\n2. Run an analysis\n\n3. Review the confidence signal")
     st.caption("Scores are a model signal, not proof of origin.")
+    checkpoints = available_checkpoints()
+    default_index = checkpoints.index(DEFAULT_CHECKPOINT_PATH) if DEFAULT_CHECKPOINT_PATH in checkpoints else 0
+    selected_checkpoint = st.selectbox(
+        "Detector model",
+        checkpoints,
+        index=default_index,
+        format_func=lambda item: str(item),
+        help="Choose CIFAKE MobileNet or a trained GenImage DINOv2 ViT checkpoint.",
+    )
     if st.session_state.history and st.button("Clear session history", use_container_width=True):
         st.session_state.history, st.session_state.result = [], None
         st.rerun()
@@ -70,11 +85,11 @@ with upload_col:
         info_left.metric("Dimensions", f"{image.width} × {image.height}")
         info_right.metric("Format", uploaded.type.split("/")[-1].upper())
         info_size.metric("File size", f"{len(raw_bytes) / 1024:.0f} KB")
-        if not CHECKPOINT_PATH.exists():
+        if not selected_checkpoint.exists():
             st.warning("No trained detector found. Train a model to enable analysis.")
         elif st.button("Analyze image", type="primary", use_container_width=True):
             with st.spinner("Inspecting visual patterns…"):
-                ai_probability, checkpoint = classify(image)
+                ai_probability, checkpoint = classify(image, selected_checkpoint)
             fingerprint = hashlib.sha1(raw_bytes).hexdigest()[:8]
             st.session_state.result = {"name": uploaded.name, "fingerprint": fingerprint, "ai_probability": ai_probability, "architecture": checkpoint["architecture"]}
             st.session_state.history = [st.session_state.result] + [item for item in st.session_state.history if item["fingerprint"] != fingerprint]
